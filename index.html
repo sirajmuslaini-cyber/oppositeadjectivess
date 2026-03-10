@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Year 5 Adjectives Challenge</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils"></script>
+    <style>
+        body { font-family: 'Arial', sans-serif; text-align: center; background: #e3f2fd; margin: 0; padding: 20px; }
+        #video-container { position: relative; width: 400px; margin: 10px auto; }
+        video { transform: scaleX(-1); border: 8px solid #1565c0; border-radius: 20px; width: 100%; height: auto; }
+        .game-card { background: white; padding: 20px; border-radius: 20px; display: inline-block; box-shadow: 0 10px 20px rgba(0,0,0,0.1); width: 80%; max-width: 600px; }
+        .options { display: flex; gap: 20px; justify-content: center; margin-top: 20px; }
+        .box { padding: 25px; border: 4px solid #90caf9; width: 180px; border-radius: 15px; font-size: 22px; font-weight: bold; transition: 0.2s; background: #fafafa; }
+        .active { background: #4caf50; color: white; border-color: #2e7d32; transform: scale(1.05); }
+        #question { font-size: 35px; color: #c62828; margin: 10px 0; }
+        #score-board { font-size: 20px; font-weight: bold; color: #1565c0; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="game-card">
+        <h1>Tilt Your Head To Answer!</h1>
+        <div id="score-board">Question: <span id="q-num">1</span>/20 | Score: <span id="score">0</span></div>
+        <p>What is the <strong>OPPOSITE</strong> of:</p>
+        <div id="question">DIRTY</div>
+
+        <div id="video-container">
+            <video id="input_video"></video>
+        </div>
+
+        <div class="options">
+            <div id="left-box" class="box">---</div>
+            <div id="right-box" class="box">---</div>
+        </div>
+    </div>
+
+    <script>
+        const videoElement = document.getElementById('input_video');
+        const questionEl = document.getElementById('question');
+        const leftBox = document.getElementById('left-box');
+        const rightBox = document.getElementById('right-box');
+        const scoreEl = document.getElementById('score');
+        const qNumEl = document.getElementById('q-num');
+
+        let currentIdx = 0;
+        let score = 0;
+        let canAnswer = true;
+
+        // Senarai 20 Soalan Adjectives (Year 5 Level)
+        const quizData = [
+            { q: "DIRTY", a: "CLEAN", b: "MESSY", correct: "left" },
+            { q: "OLD", a: "ANCIENT", b: "MODERN", correct: "right" },
+            { q: "SAFE", a: "DANGEROUS", b: "SECURE", correct: "left" },
+            { q: "NOISY", a: "LOUD", b: "QUIET", correct: "right" },
+            { q: "UGLY", a: "BEAUTIFUL", b: "HORRIBLE", correct: "left" },
+            { q: "CHEAP", a: "EXPENSIVE", b: "LOW-COST", correct: "left" },
+            { q: "HARD", a: "SOFT", b: "STRONG", correct: "left" },
+            { q: "LARGE", a: "HUGE", b: "SMALL", correct: "right" },
+            { q: "FAST", a: "SLOW", b: "QUICK", correct: "left" },
+            { q: "HAPPY", a: "SAD", b: "JOYFUL", correct: "left" },
+            { q: "TALL", a: "SHORT", b: "HIGH", correct: "right" },
+            { q: "BRIGHT", a: "DARK", b: "LIGHT", correct: "left" },
+            { q: "HEAVY", a: "LIGHT", b: "WEIGHTY", correct: "left" },
+            { q: "STRONG", a: "WEAK", b: "TOUGH", correct: "left" },
+            { q: "EMPTY", a: "FULL", b: "VACANT", correct: "left" },
+            { q: "RICH", a: "WEALTHY", b: "POOR", correct: "right" },
+            { q: "SMOOTH", a: "ROUGH", b: "FLAT", correct: "left" },
+            { q: "BRAVE", a: "COWARDLY", b: "FEARLESS", correct: "left" },
+            { q: "WIDE", a: "BROAD", b: "NARROW", correct: "right" },
+            { q: "BORING", a: "DULL", b: "EXCITING", correct: "right" }
+        ];
+
+        function loadQuestion() {
+            if (currentIdx < quizData.length) {
+                const data = quizData[currentIdx];
+                questionEl.innerText = data.q;
+                leftBox.innerText = data.a;
+                rightBox.innerText = data.b;
+                qNumEl.innerText = currentIdx + 1;
+                canAnswer = true;
+            } else {
+                questionEl.innerText = "WELL DONE! GAME OVER!";
+                leftBox.style.display = 'none';
+                rightBox.style.display = 'none';
+            }
+        }
+
+        function checkAnswer(side) {
+            if (!canAnswer) return;
+            if (side === quizData[currentIdx].correct) {
+                score += 10;
+                scoreEl.innerText = score;
+                canAnswer = false;
+                currentIdx++;
+                setTimeout(loadQuestion, 1000); // Tunggu 1 saat baru tukar soalan
+            }
+        }
+
+        function onResults(results) {
+            if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+                const nose = results.multiFaceLandmarks[0][1];
+                leftBox.classList.remove('active');
+                rightBox.classList.remove('active');
+
+                if (nose.x > 0.6) { // Senget ke kiri skrin
+                    leftBox.classList.add('active');
+                    checkAnswer('left');
+                } else if (nose.x < 0.4) { // Senget ke kanan skrin
+                    rightBox.classList.add('active');
+                    checkAnswer('right');
+                }
+            }
+        }
+
+        const faceMesh = new FaceMesh({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`});
+        faceMesh.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+        faceMesh.onResults(onResults);
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => { await faceMesh.send({image: videoElement}); },
+            width: 640, height: 480
+        });
+        camera.start();
+        loadQuestion();
+    </script>
+</body>
+</html>
